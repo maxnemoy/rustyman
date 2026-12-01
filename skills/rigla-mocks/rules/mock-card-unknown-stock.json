@@ -1,0 +1,8 @@
+{
+  "name": "mock-card-unknown-stock",
+  "enabled": false,
+  "pattern": "^https://([a-z0-9-]+[.](?:tst|tst2|tst3|qa|stg|dev)-(?:rigla|budzdorov)[.]ru)/graphql$",
+  "target": "http://127.0.0.1:8099/card-unknown-stock/${1}/graphql",
+  "preserve_path": false,
+  "preserve_query": false
+}

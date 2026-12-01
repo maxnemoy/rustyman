@@ -1,0 +1,8 @@
+{
+  "name": "mock-cc-later-partial",
+  "enabled": false,
+  "pattern": "^https://([a-z0-9-]+[.](?:tst|tst2|tst3|qa|stg|dev)-(?:rigla|budzdorov)[.]ru)/(rest/V3/cart/.*calculate-checkout.*)$",
+  "target": "http://127.0.0.1:8099/cc-later-partial/${1}/${2}",
+  "preserve_path": false,
+  "preserve_query": false
+}
