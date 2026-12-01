@@ -6,6 +6,26 @@ proxy:
   host: "127.0.0.1"
   port: 8080
   mitm_enabled: true
+  # Intercept HTTPS only for these hosts, tunnel the rest untouched (empty = all).
+  # "*" matches any characters, "*.example.com" also matches "example.com".
+  # Defaults to this Rigla / Budzdorov / Gloria Jeans backends list when omitted.
+  mitm_hosts:
+    - "*.rigla.ru"
+    - "*.tst-rigla.ru"
+    - "*.tst2-rigla.ru"
+    - "*.tst3-rigla.ru"
+    - "*.qa-rigla.ru"
+    - "*.stg-rigla.ru"
+    - "*.dev-rigla.ru"
+    - "*.mp-rigla.ru"
+    - "*.budzdorov.ru"
+    - "*.tst-budzdorov.ru"
+    - "*.tst2-budzdorov.ru"
+    - "*.tst3-budzdorov.ru"
+    - "*.qa-budzdorov.ru"
+    - "*.stg-budzdorov.ru"
+    - "*.dev-budzdorov.ru"
+    - "*.gloria-jeans.ru"
   timeout: 30
   max_connections: 1000
 

@@ -53,6 +53,10 @@ pub struct ProxyConfig {
     pub port: u16,
     /// Enable HTTPS MITM
     pub mitm_enabled: bool,
+    /// Host patterns to intercept when MITM is enabled; other hosts are tunneled
+    /// as-is. Empty means intercept everything. `*` matches any characters,
+    /// `*.example.com` also matches `example.com` itself.
+    pub mitm_hosts: Vec<String>,
     /// Request timeout in seconds
     pub timeout: u64,
     /// Max concurrent connections
@@ -67,10 +71,66 @@ impl Default for ProxyConfig {
             host: "127.0.0.1".to_string(),
             port: 8080,
             mitm_enabled: true,
+            mitm_hosts: DEFAULT_MITM_HOSTS.iter().map(|h| h.to_string()).collect(),
             timeout: 30,
             max_connections: 1000,
             max_websocket_messages: 1000,
         }
+    }
+}
+
+/// Rigla / Budzdorov / Gloria Jeans backends (all app environments); everything else is tunneled
+const DEFAULT_MITM_HOSTS: &[&str] = &[
+    "*.rigla.ru",
+    "*.tst-rigla.ru",
+    "*.tst2-rigla.ru",
+    "*.tst3-rigla.ru",
+    "*.qa-rigla.ru",
+    "*.stg-rigla.ru",
+    "*.dev-rigla.ru",
+    "*.mp-rigla.ru",
+    "*.budzdorov.ru",
+    "*.tst-budzdorov.ru",
+    "*.tst2-budzdorov.ru",
+    "*.tst3-budzdorov.ru",
+    "*.qa-budzdorov.ru",
+    "*.stg-budzdorov.ru",
+    "*.dev-budzdorov.ru",
+    "*.gloria-jeans.ru",
+];
+
+impl ProxyConfig {
+    /// Whether TLS traffic to `host` should be intercepted
+    pub fn should_mitm(&self, host: &str) -> bool {
+        if !self.mitm_enabled {
+            return false;
+        }
+        if self.mitm_hosts.is_empty() {
+            return true;
+        }
+
+        let host = host.trim_end_matches('.').to_lowercase();
+        self.mitm_hosts
+            .iter()
+            .any(|pattern| host_matches(&pattern.trim().to_lowercase(), &host))
+    }
+}
+
+/// Glob-style host match: `*` matches any characters, `*.domain` also matches `domain`
+fn host_matches(pattern: &str, host: &str) -> bool {
+    if let Some(domain) = pattern.strip_prefix("*.") {
+        if host == domain {
+            return true;
+        }
+    }
+    glob_match(pattern.as_bytes(), host.as_bytes())
+}
+
+fn glob_match(pattern: &[u8], text: &[u8]) -> bool {
+    match pattern.split_first() {
+        None => text.is_empty(),
+        Some((b'*', rest)) => (0..=text.len()).any(|i| glob_match(rest, &text[i..])),
+        Some((c, rest)) => text.first() == Some(c) && glob_match(rest, &text[1..]),
     }
 }
 
@@ -276,6 +336,58 @@ mod tests {
         assert_eq!(config.proxy.port, 8080);
         assert!(config.proxy.mitm_enabled);
         assert!(config.web_ui.enabled);
+    }
+
+    #[test]
+    fn test_should_mitm_without_hosts_intercepts_everything() {
+        let config = ProxyConfig {
+            mitm_hosts: Vec::new(),
+            ..ProxyConfig::default()
+        };
+        assert!(config.should_mitm("example.com"));
+    }
+
+    #[test]
+    fn test_should_mitm_default_hosts() {
+        let config = ProxyConfig::default();
+        assert!(config.should_mitm("www.rigla.ru"));
+        assert!(config.should_mitm("tst-rigla.ru"));
+        assert!(config.should_mitm("www.tst3-rigla.ru"));
+        assert!(config.should_mitm("www.budzdorov.ru"));
+        assert!(config.should_mitm("www.tst-budzdorov.ru"));
+        assert!(config.should_mitm("gloria-jeans.ru"));
+        assert!(config.should_mitm("customers-bff-test.gloria-jeans.ru"));
+        assert!(config.should_mitm("customers-bff-preprod.gloria-jeans.ru"));
+        assert!(config.should_mitm("api.gloria-jeans.ru"));
+        assert!(!config.should_mitm("gloria-jeans.ru.evil.com"));
+        assert!(!config.should_mitm("pay.yandex.ru"));
+        assert!(!config.should_mitm("suggestions.dadata.ru"));
+    }
+
+    #[test]
+    fn test_should_mitm_disabled() {
+        let config = ProxyConfig {
+            mitm_enabled: false,
+            mitm_hosts: vec!["*.rigla.ru".to_string()],
+            ..ProxyConfig::default()
+        };
+        assert!(!config.should_mitm("www.rigla.ru"));
+    }
+
+    #[test]
+    fn test_should_mitm_host_patterns() {
+        let config = ProxyConfig {
+            mitm_hosts: vec!["*.rigla.ru".to_string(), "*-rigla.ru".to_string()],
+            ..ProxyConfig::default()
+        };
+        assert!(config.should_mitm("rigla.ru"));
+        assert!(config.should_mitm("www.rigla.ru"));
+        assert!(config.should_mitm("api.m.rigla.ru"));
+        assert!(config.should_mitm("WWW.Rigla.RU."));
+        assert!(config.should_mitm("www.tst-rigla.ru"));
+        assert!(!config.should_mitm("notrigla.ru"));
+        assert!(!config.should_mitm("rigla.ru.evil.com"));
+        assert!(!config.should_mitm("pay.yandex.ru"));
     }
 
     #[test]

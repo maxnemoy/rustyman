@@ -48,6 +48,11 @@ struct Cli {
     #[arg(long)]
     no_mitm: bool,
 
+    /// Intercept HTTPS only for these host patterns (comma-separated or repeated,
+    /// e.g. "*.example.com"); other hosts are tunneled without MITM
+    #[arg(long = "mitm-host", value_delimiter = ',')]
+    mitm_hosts: Vec<String>,
+
     /// CA certificate path
     #[arg(long)]
     ca_cert: Option<PathBuf>,
@@ -116,6 +121,9 @@ async fn main() -> anyhow::Result<()> {
     }
     if cli.no_mitm {
         config.proxy.mitm_enabled = false;
+    }
+    if !cli.mitm_hosts.is_empty() {
+        config.proxy.mitm_hosts = cli.mitm_hosts;
     }
     if let Some(ca_cert) = cli.ca_cert {
         config.cert.ca_cert = ca_cert.to_string_lossy().to_string();

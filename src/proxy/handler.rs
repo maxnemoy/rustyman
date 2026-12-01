@@ -95,10 +95,10 @@ impl ProxyHandler {
 
         info!("CONNECT {}:{} from {}", host, port, client_addr);
 
-        // Get MITM enabled setting
+        // Intercept only hosts allowed by config, tunnel the rest untouched
         let mitm_enabled = {
             let config = state.config.read().await;
-            config.proxy.mitm_enabled
+            config.proxy.should_mitm(&host)
         };
 
         tokio::task::spawn(async move {
